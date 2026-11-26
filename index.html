@@ -2070,6 +2070,8 @@
     // em youtube.com/shorts/g1Q6hbjenxE o videoId é "g1Q6hbjenxE".
     // A miniatura e o play aparecem sozinhos a partir do videoId, sem precisar de mais nada.
     portfolio: [
+      // Vídeo sem link do YouTube: "capa" é a imagem de capa (pasta imagens) e "arquivo" é o vídeo.
+      { categoria: "Destaques", titulo: "Meu Rodapé", descricao: "Transformação do meu quarto em parceria com a Meu Rodapé, com pegada orgânica do antes ao depois.", videoId: "meu-rodape", arquivo: "videos/portfolio/meu-rodape.mp4", capa: "imagens/capa-meu-rodape.jpg" },
       { categoria: "Destaques", titulo: "Sutiã Cygnuss", descricao: "Prova de produto do sutiã Cygnuss, com destaque para conforto e caimento.", videoId: "S6IICmwPNZU" },
       { categoria: "Destaques", titulo: "Lava Roupas Líquido", descricao: "Uso do lava roupas líquido, mostrando o resultado direto na lavagem.", videoId: "qdAg7-023R0" },
       { categoria: "Destaques", titulo: "Vinagreen", descricao: "Uso do Vinagreen em uma tarefa doméstica real, com resultado à vista.", videoId: "z-3Ko9D-Ubo" },
@@ -2079,6 +2081,7 @@
       { categoria: "Destaques", titulo: "Eventos", descricao: "Conteúdo para captar leads para empresa que organiza eventos.", videoId: "DRqiGyXPSEY" },
       { categoria: "Destaques", titulo: "Review", descricao: "Vídeo de reviews sincero sobre microfone viral da Hollyland.", videoId: "hmiP_DLdU-I" },
 
+      { categoria: "Apps, Sites e Tech", titulo: "Itaú Uniclass", descricao: "Vídeo para o Itaú explicando as vantagens do cartão Itaú Uniclass Mastercard Black.", videoId: "itau-uniclass", arquivo: "videos/portfolio/itau-uniclass.mp4", capa: "imagens/capa-itau-uniclass.jpg" },
       { categoria: "Apps, Sites e Tech", titulo: "Perplexity", descricao: "Demonstração do app de IA Perplexity, mostrando como usar no dia a dia.", videoId: "gjef36srjjM" },
       { categoria: "Apps, Sites e Tech", titulo: "Declare o Seu Amor", descricao: "Demonstração do site Declare o Seu Amor, mostrando como criar uma declaração personalizada.", videoId: "oETF6DXX8II" },
       { categoria: "Apps, Sites e Tech", titulo: "Stoel", descricao: "Demonstração do produto Stoel em uso real, destacando praticidade no dia a dia.", videoId: "6aCiCXhMYoI" },
@@ -2836,21 +2839,26 @@
   function criarCardVideo(trabalho) {
     const card = document.createElement("div");
     card.className = "video-portfolio";
-    card.style.backgroundImage = "url(https://i.ytimg.com/vi/" + trabalho.videoId + "/hqdefault.jpg)";
     card.setAttribute("role", "button");
     card.setAttribute("tabindex", "0");
     card.setAttribute("aria-label", "Reproduzir vídeo: " + trabalho.titulo);
 
-    // Assim que carrega, tenta trocar pela miniatura em alta resolução (1280x720).
-    // Nem todo vídeo tem essa versão: quando não tem, o YouTube devolve uma imagem
-    // minúscula de 120x90 no lugar (sem dar erro), então checamos a largura antes de trocar.
-    const miniaturaAlta = new Image();
-    miniaturaAlta.onload = () => {
-      if (miniaturaAlta.naturalWidth > 120) {
-        card.style.backgroundImage = "url(https://i.ytimg.com/vi/" + trabalho.videoId + "/maxresdefault.jpg)";
-      }
-    };
-    miniaturaAlta.src = "https://i.ytimg.com/vi/" + trabalho.videoId + "/maxresdefault.jpg";
+    if (trabalho.capa) {
+      // Vídeo com capa própria (sem YouTube): usa a imagem da pasta imagens.
+      card.style.backgroundImage = "url(" + trabalho.capa + ")";
+    } else {
+      card.style.backgroundImage = "url(https://i.ytimg.com/vi/" + trabalho.videoId + "/hqdefault.jpg)";
+      // Assim que carrega, tenta trocar pela miniatura em alta resolução (1280x720).
+      // Nem todo vídeo tem essa versão: quando não tem, o YouTube devolve uma imagem
+      // minúscula de 120x90 no lugar (sem dar erro), então checamos a largura antes de trocar.
+      const miniaturaAlta = new Image();
+      miniaturaAlta.onload = () => {
+        if (miniaturaAlta.naturalWidth > 120) {
+          card.style.backgroundImage = "url(https://i.ytimg.com/vi/" + trabalho.videoId + "/maxresdefault.jpg)";
+        }
+      };
+      miniaturaAlta.src = "https://i.ytimg.com/vi/" + trabalho.videoId + "/maxresdefault.jpg";
+    }
 
     const play = document.createElement("span");
     play.className = "botao-play";
