@@ -6,6 +6,7 @@
 <title>Julia Carolina | Criadora de Conteúdo UGC</title>
 <meta name="description" content="Julia Carolina, criadora de conteúdo UGC. Vídeos e fotos autênticos que ajudam marcas a vender mais nas redes sociais.">
 
+<link rel="preload" as="image" href="imagens/hero-recorte.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Sans:wght@400;500;700&family=Fraunces:ital,wght@1,500;1,600&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
@@ -419,7 +420,12 @@
     background: var(--oliva);
     border-radius: 50%;
     z-index: 0;
+    opacity: 0;
+    transition: opacity 0.35s ease;
   }
+  .hero-figura .bloco-imagem img { opacity: 0; transition: opacity 0.35s ease; }
+  .hero-figura.foto-pronta::before,
+  .hero-figura.foto-pronta .bloco-imagem img { opacity: 1; }
   /* Camada de cima: a foto inteira, sentada, maior que a elipse de propósito —
      a cabeça ultrapassa o topo do círculo (efeito de profundidade, tipo capa de revista). */
   .hero-figura .bloco-imagem {
@@ -1822,7 +1828,7 @@
       // a nota escrita à mão também é dividida em duas partes, a segunda ganha o riscado por baixo
       notaEscritaPrefixo: "conteúdo que conecta e gera resultados",
       notaEscritaDestaque: "de verdade.",
-      imagem: "imagens/hero-recorte.png",
+      imagem: "imagens/hero-recorte.webp",
     },
 
     // EDITE AQUI: os números rápidos que aparecem embaixo dos botões do hero
@@ -1981,7 +1987,7 @@
     // "destaques" funciona igual ao do "Sobre mim" (trechos exatos que ficam em negrito).
     oQueEUgc: {
       // a foto que aparece à direita do texto de introdução
-      imagem: "imagens/sobre-recortada.png",
+      imagem: "imagens/sobre-recortada.webp",
       eyebrow: "Vem que eu te explico",
       tituloPrefixo: "Mas o que é",
       tituloDestaque: "UGC",
@@ -2338,16 +2344,22 @@
   // Se "caminhoImagem" existir de verdade dentro da pasta "imagens", a foto real
   // cobre o gradiente automaticamente. Se o arquivo ainda não existir, o gradiente
   // continua aparecendo normalmente (sem gerar erro nenhum na página).
-  function criarBlocoImagem(container, gradiente, descricaoAlternativa, caminhoImagem) {
+  function criarBlocoImagem(container, gradiente, descricaoAlternativa, caminhoImagem, prioritaria) {
     container.style.background = gradiente;
     container.setAttribute("aria-label", descricaoAlternativa);
 
     if (caminhoImagem) {
       const img = document.createElement("img");
-      img.src = caminhoImagem;
       img.alt = ""; // decorativo: quem descreve a foto para leitores de tela é o aria-label acima
-      img.loading = "lazy";
+      if (prioritaria) {
+        // foto da capa: baixa na hora, sem esperar a rolagem
+        img.loading = "eager";
+        img.fetchPriority = "high";
+      } else {
+        img.loading = "lazy";
+      }
       img.onerror = () => img.remove();
+      img.src = caminhoImagem;
       container.appendChild(img);
     }
   }
@@ -2451,8 +2463,20 @@
       document.getElementById("hero-imagem"),
       "linear-gradient(135deg, #6F7750, #C86F4A)",
       "Foto de " + CONFIG.perfil.nome + ", " + CONFIG.perfil.profissao,
-      CONFIG.perfil.imagem
+      CONFIG.perfil.imagem,
+      true
     );
+    // a elipse verde só aparece junto com a foto, nunca vazia
+    const figuraHero = document.querySelector(".hero-figura");
+    const fotoHero = figuraHero.querySelector("img");
+    if (!fotoHero || fotoHero.complete) {
+      figuraHero.classList.add("foto-pronta");
+    } else {
+      const mostrar = () => figuraHero.classList.add("foto-pronta");
+      fotoHero.addEventListener("load", mostrar);
+      fotoHero.addEventListener("error", mostrar);
+      setTimeout(mostrar, 3000);
+    }
   }
 
   function montarFaixaMarcas() {
