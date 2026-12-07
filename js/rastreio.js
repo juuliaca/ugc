@@ -67,7 +67,17 @@
       });
   }
 
+  // Não conta as suas próprias visitas: o navegador onde você já entrou no
+  // painel fica marcado ("portfolio_dono"), e testes no computador
+  // (localhost) também ficam de fora. Mensagens do formulário continuam
+  // sendo gravadas normalmente.
+  function ehVisitaDaDona() {
+    if (!/ugcjuuliaca\.com$/.test(window.location.hostname)) return true;
+    try { return localStorage.getItem("portfolio_dono") === "1"; } catch (erro) { return false; }
+  }
+
   function registrarEvento(tipo, nome, metadata) {
+    if (ehVisitaDaDona()) return;
     gravar("portfolio_events", {
       event_type: tipo,
       event_name: nome || null,
@@ -77,10 +87,78 @@
     });
   }
 
+  // Descobre de onde a pessoa veio, olhando (nesta ordem):
+  // 1) o "?utm_source=" do link, quando você manda um link marcado;
+  // 2) o navegador interno de apps (Instagram, Facebook, TikTok, LinkedIn),
+  //    que se identifica mesmo quando não diz a página de origem;
+  // 3) o site anterior (document.referrer), como Google ou WhatsApp Web.
+  // Sem nada disso, a pessoa digitou o endereço, usou um link salvo ou
+  // abriu de um app que esconde a origem (WhatsApp no celular, e-mail).
+  const NOMES_ORIGEM = [
+    [/instagram/, "Instagram"],
+    [/facebook|fb\.|^fb$/, "Facebook"],
+    [/tiktok|musical_ly|bytedance/, "TikTok"],
+    [/linkedin|lnkd\.in/, "LinkedIn"],
+    [/whatsapp|wa\.me/, "WhatsApp"],
+    [/mail|outlook|e-mail|email/, "E-mail"],
+    [/google/, "Google"],
+    [/bing|yahoo|duckduckgo|ecosia/, "Outros buscadores"],
+    [/youtube|youtu\.be/, "YouTube"],
+    [/pinterest/, "Pinterest"],
+    [/t\.co$|twitter|^x\.com/, "X (Twitter)"],
+    [/linktr\.ee|beacons|bio\.link/, "Link na bio"],
+    [/ugc\.com|creators|influency|squid|brandlovers|airfluencers/, "Plataformas de UGC"],
+  ];
+
+  function nomearOrigem(texto) {
+    const t = (texto || "").toLowerCase();
+    for (let i = 0; i < NOMES_ORIGEM.length; i++) {
+      if (NOMES_ORIGEM[i][0].test(t)) return NOMES_ORIGEM[i][1];
+    }
+    return null;
+  }
+
+  function descobrirOrigem() {
+    const dados = {};
+    try {
+      const parametros = new URLSearchParams(window.location.search);
+      ["utm_source", "utm_medium", "utm_campaign"].forEach(function (chave) {
+        const valor = parametros.get(chave);
+        if (valor) dados[chave] = valor.slice(0, 80);
+      });
+
+      let siteAnterior = "";
+      if (document.referrer) {
+        siteAnterior = new URL(document.referrer).hostname.replace(/^www\./, "");
+        if (siteAnterior === window.location.hostname.replace(/^www\./, "")) siteAnterior = "";
+      }
+      if (siteAnterior) dados.referrer = siteAnterior;
+
+      const navegador = navigator.userAgent || "";
+      let appInterno = null;
+      if (/Instagram/i.test(navegador)) appInterno = "Instagram";
+      else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(navegador)) appInterno = "Facebook";
+      else if (/musical_ly|BytedanceWebview|TikTok/i.test(navegador)) appInterno = "TikTok";
+      else if (/LinkedInApp/i.test(navegador)) appInterno = "LinkedIn";
+      if (appInterno) dados.app = appInterno;
+
+      dados.dispositivo = /Mobi|Android|iPhone|iPad/i.test(navegador) ? "Celular" : "Computador";
+
+      dados.origem =
+        (dados.utm_source && (nomearOrigem(dados.utm_source) || dados.utm_source)) ||
+        appInterno ||
+        (siteAnterior && (nomearOrigem(siteAnterior) || "Outro site: " + siteAnterior)) ||
+        "Direto";
+    } catch (erro) {
+      dados.origem = dados.origem || "Direto";
+    }
+    return dados;
+  }
+
   window.Rastreio = {
-    // Chamado uma vez ao carregar a página.
+    // Chamado uma vez ao carregar a página. Guarda junto a origem da visita.
     registrarVisita: function () {
-      registrarEvento("page_view", window.location.pathname, null);
+      registrarEvento("page_view", window.location.pathname, descobrirOrigem());
     },
 
     // Chamado nos cliques de botões/links que valem a pena acompanhar.

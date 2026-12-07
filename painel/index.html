@@ -199,6 +199,12 @@
     color: var(--branco);
     margin: 0 0 6px;
   }
+  .nota-cartao {
+    font-size: 13px;
+    color: var(--texto-suave);
+    margin: 14px 0 0;
+    line-height: 1.5;
+  }
   .cartao-destaque-contato .nota-cartao {
     font-size: 13px;
     color: rgba(255, 255, 255, 0.65);
@@ -749,6 +755,17 @@
           <h2>Visitas nos últimos 14 dias</h2>
           <div class="grafico-barras" id="grafico-visitas"></div>
         </div>
+
+        <div class="cartao">
+          <h2>De onde vieram as visitas</h2>
+          <div id="lista-origens"></div>
+          <p class="nota-cartao">"Direto" é quem digitou o endereço, usou um link salvo ou abriu de um app que esconde a origem, como o WhatsApp no celular e o e-mail.</p>
+        </div>
+
+        <div class="cartao">
+          <h2>Quem clicou para contato veio de</h2>
+          <div id="lista-origens-contato"></div>
+        </div>
       </section>
 
       <!-- ===================== ABA: PORTFÓLIO ===================== -->
@@ -1246,6 +1263,72 @@
       document.getElementById("valor-contato").textContent = formatarNumero(cliquesContato);
 
       desenharGraficoVisitas(visitas);
+      desenharOrigens(visitas, cliques);
+    }
+
+    // Origem de cada visita, gravada pelo js/rastreio.js do site em metadata.origem.
+    const SEM_ORIGEM = "Sem registro (antes de 07/12)";
+    function origemDaVisita(v) {
+      return (v.metadata && v.metadata.origem) || SEM_ORIGEM;
+    }
+
+    function desenharListaContagem(containerId, contagens, textoVazio) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = "";
+      // As visitas antigas, sem origem, ficam numa linha de texto à parte,
+      // para não achatar as barras das origens de verdade.
+      const semRegistro = contagens[SEM_ORIGEM] || 0;
+      const lista = Object.keys(contagens).filter(function (nome) {
+        return nome !== SEM_ORIGEM;
+      }).map(function (nome) {
+        return { nome: nome, contagem: contagens[nome] };
+      });
+      if (lista.length === 0) {
+        container.appendChild(criarEstadoVazio(semRegistro > 0
+          ? "Ainda sem origem registrada neste período. As próximas visitas já vão aparecer aqui."
+          : textoVazio));
+      } else {
+        lista.sort(function (a, b) { return b.contagem - a.contagem; });
+        const maximo = lista[0].contagem;
+        lista.forEach(function (item) {
+          container.appendChild(criarBarraHorizontal(item.nome, item.contagem, maximo));
+        });
+      }
+      if (semRegistro > 0) {
+        const nota = document.createElement("p");
+        nota.className = "nota-cartao";
+        nota.textContent = "+ " + formatarNumero(semRegistro) + " sem origem registrada (de antes de 07/12/2026).";
+        container.appendChild(nota);
+      }
+    }
+
+    function desenharOrigens(visitas, cliques) {
+      const porOrigem = {};
+      visitas.forEach(function (v) {
+        const origem = origemDaVisita(v);
+        porOrigem[origem] = (porOrigem[origem] || 0) + 1;
+      });
+      desenharListaContagem("lista-origens", porOrigem, "Nenhuma visita registrada ainda.");
+
+      // Para cada visitante, a origem da primeira visita dele que tem origem registrada.
+      const origemDoVisitante = {};
+      visitas.slice().sort(function (a, b) {
+        return new Date(a.created_at) - new Date(b.created_at);
+      }).forEach(function (v) {
+        if (!v.session_id || origemDoVisitante[v.session_id]) return;
+        if (v.metadata && v.metadata.origem) origemDoVisitante[v.session_id] = v.metadata.origem;
+      });
+
+      const visitantesContato = new Set();
+      cliques.forEach(function (c) {
+        if ((c.event_name || "").indexOf("contact_") === 0 && c.session_id) visitantesContato.add(c.session_id);
+      });
+      const porOrigemContato = {};
+      visitantesContato.forEach(function (id) {
+        const origem = origemDoVisitante[id] || SEM_ORIGEM;
+        porOrigemContato[origem] = (porOrigemContato[origem] || 0) + 1;
+      });
+      desenharListaContagem("lista-origens-contato", porOrigemContato, "Ninguém clicou para contato neste período.");
     }
 
     function desenharGraficoVisitas(visitas) {
@@ -2174,6 +2257,9 @@
 
       document.getElementById("email-usuario").textContent = usuario.email;
       document.body.classList.add("autenticado");
+      // Marca este navegador como seu: daqui pra frente o site não conta
+      // as suas próprias visitas e vídeos nos números (veja js/rastreio.js).
+      try { localStorage.setItem("portfolio_dono", "1"); } catch (erro) {}
 
       ligarInterface();
       await carregarDados();
